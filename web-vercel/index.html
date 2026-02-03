@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Key Management - Vercel</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            margin: 0;
+            padding: 0;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        .container {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            padding: 40px;
+            box-shadow: 0 8px 32px rgba(31, 38, 135, 0.37);
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            max-width: 600px;
+            width: 100%;
+            text-align: center;
+        }
+        h1 {
+            color: white;
+            margin-bottom: 30px;
+            font-size: 2.5em;
+        }
+        .section {
+            margin-bottom: 30px;
+            padding: 20px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 15px;
+            backdrop-filter: blur(5px);
+        }
+        input, button {
+            padding: 10px 15px;
+            margin: 10px;
+            border: none;
+            border-radius: 10px;
+            font-size: 16px;
+        }
+        input {
+            background: rgba(255, 255, 255, 0.2);
+            color: white;
+            width: 80%;
+        }
+        input::placeholder {
+            color: rgba(255, 255, 255, 0.7);
+        }
+        button {
+            background: rgba(255, 255, 255, 0.2);
+            color: white;
+            cursor: pointer;
+            transition: background 0.3s;
+        }
+        button:hover {
+            background: rgba(255, 255, 255, 0.3);
+        }
+        #keys-list {
+            list-style: none;
+            padding: 0;
+        }
+        #keys-list li {
+            background: rgba(255, 255, 255, 0.1);
+            margin: 10px 0;
+            padding: 10px;
+            border-radius: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .delete-btn {
+            background: rgba(255, 0, 0, 0.5);
+        }
+        .delete-btn:hover {
+            background: rgba(255, 0, 0, 0.7);
+        }
+        #message {
+            margin-top: 20px;
+            color: white;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔑 Key Management</h1>
+
+        <div class="section">
+            <h2>Add Key</h2>
+            <input type="text" id="new-key" placeholder="Enter new key">
+            <button onclick="addKey()">Add Key</button>
+        </div>
+
+        <div class="section">
+            <h2>Keys List</h2>
+            <button onclick="loadKeys()">Load Keys</button>
+            <ul id="keys-list"></ul>
+        </div>
+
+        <div class="section">
+            <h2>Check Key</h2>
+            <input type="text" id="check-key" placeholder="Enter key to check">
+            <button onclick="checkKey()">Check Key</button>
+            <p id="check-result"></p>
+        </div>
+
+        <div class="section">
+            <h2>Delete Demo Key</h2>
+            <button onclick="deleteDemoKey()">Delete Demo Key</button>
+        </div>
+
+        <div id="message"></div>
+    </div>
+
+    <script>
+        const API_BASE = '/api/keys';
+
+        async function loadKeys() {
+            try {
+                const response = await fetch(API_BASE);
+                const data = await response.json();
+                const keysList = document.getElementById('keys-list');
+                keysList.innerHTML = '';
+                data.keys.forEach(key => {
+                    const li = document.createElement('li');
+                    li.textContent = key;
+                    const deleteBtn = document.createElement('button');
+                    deleteBtn.textContent = 'Delete';
+                    deleteBtn.className = 'delete-btn';
+                    deleteBtn.onclick = () => deleteKey(key);
+                    li.appendChild(deleteBtn);
+                    keysList.appendChild(li);
+                });
+            } catch (error) {
+                showMessage('Error loading keys: ' + error.message);
+            }
+        }
+
+        async function addKey() {
+            const key = document.getElementById('new-key').value;
+            if (!key) return;
+            try {
+                const response = await fetch(`${API_BASE}/add`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ key })
+                });
+                const data = await response.json();
+                showMessage(data.message);
+                document.getElementById('new-key').value = '';
+                loadKeys();
+            } catch (error) {
+                showMessage('Error adding key: ' + error.message);
+            }
+        }
+
+        async function deleteKey(key) {
+            try {
+                const response = await fetch(`${API_BASE}/delete`, {
+                    method: 'DELETE',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ key })
+                });
+                const data = await response.json();
+                showMessage(data.message);
+                loadKeys();
+            } catch (error) {
+                showMessage('Error deleting key: ' + error.message);
+            }
+        }
+
+        async function checkKey() {
+            const key = document.getElementById('check-key').value;
+            if (!key) return;
+            try {
+                const response = await fetch(`${API_BASE}/check?key=${key}`);
+                const data = await response.json();
+                document.getElementById('check-result').textContent = data.valid ? 'Valid' : 'Invalid';
+            } catch (error) {
+                showMessage('Error checking key: ' + error.message);
+            }
+        }
+
+        async function deleteDemoKey() {
+            try {
+                const response = await fetch(`${API_BASE}/demo`, { method: 'DELETE' });
+                const data = await response.json();
+                showMessage(data.message);
+                loadKeys();
+            } catch (error) {
+                showMessage('Error deleting demo key: ' + error.message);
+            }
+        }
+
+        function showMessage(msg) {
+            document.getElementById('message').textContent = msg;
+            setTimeout(() => document.getElementById('message').textContent = '', 5000);
+        }
+
+        // Load keys on page load
+        loadKeys();
+    </script>
+</body>
+</html>
